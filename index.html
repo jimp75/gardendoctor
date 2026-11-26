@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Garden Doctor">
+<meta name="theme-color" content="#f2f2f4">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="shortcut icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Garden Doctor</title>
+<style>
+:root{--bg:#f2f2f4;--card:#fff;--ink:#1c1c1e;--mute:#6e6e73;--line:#e3e3e6;--green:#2f7d4f;--green-d:#256240;--red:#c0392b;--amber:#b7791f;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+#app{display:flex;flex-direction:column;height:100dvh}
+header{padding:calc(var(--sat) + 10px) 18px 8px;font-size:28px;font-weight:700;letter-spacing:-.5px}
+header small{display:block;font-size:13px;font-weight:400;color:var(--mute);letter-spacing:0}
+main{flex:1;overflow-y:auto;padding:8px 16px 24px;-webkit-overflow-scrolling:touch}
+nav{display:flex;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 0 calc(var(--sab) + 6px)}
+nav button{flex:1;background:none;border:0;font:inherit;font-size:11px;color:var(--mute);padding:6px 0}
+nav button .i{display:block;font-size:22px;line-height:1.1}
+nav button.on{color:var(--green)}
+.card{background:var(--card);border-radius:16px;padding:14px;margin:0 0 12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+h2{font-size:18px;margin:2px 0 8px}h3{font-size:15px;margin:12px 0 6px}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:600;background:var(--green);color:#fff}
+.btn:active{background:var(--green-d)}.btn.sec{background:#e8e8ec;color:var(--ink)}.btn[disabled]{opacity:.5}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.thumbs{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.thumbs div{position:relative;width:88px;height:88px}
+.thumbs img{width:88px;height:88px;object-fit:cover;border-radius:12px}
+.thumbs b{position:absolute;top:-6px;right:-6px;background:#000a;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-size:13px}
+.pill{display:inline-block;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600}
+.ok{background:#e3f3e8;color:var(--green-d)}.bad{background:#fbe5e2;color:var(--red)}.warn{background:#fbf0d9;color:var(--amber)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:4px}.bar i{display:block;height:100%;background:var(--green)}
+label.ck{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+label.ck input{width:22px;height:22px;margin-top:1px;accent-color:var(--green);flex:none}
+label.ck.done span{color:var(--mute);text-decoration:line-through}
+.mute{color:var(--mute);font-size:14px}
+.hist{display:flex;gap:12px;align-items:center}.hist img{width:56px;height:56px;border-radius:12px;object-fit:cover}
+input[type=password],input[type=text],select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #fff5;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+.err{background:#fbe5e2;color:var(--red);border-radius:12px;padding:10px;margin:10px 0;font-size:14px}
+a.link{color:var(--green)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><span id="title">Garden Doctor</span><small id="sub"></small></header>
+  <main id="main"></main>
+  <nav id="nav"></nav>
+</div>
+<input id="file" type="file" accept="image/*" multiple hidden>
+<script src="treatments.js"></script>
+<script>
+"use strict";
+const API="https://plant.id/api/v3";
+const I18N={
+ en:{sub:"Plant ID & natural care",scan:"Scan",guide:"Problems",hist:"History",set:"Settings",
+  take:"Take / choose photos",analyze:"Diagnose",photos:"Photos (1–3)",tip:"Tip: sharp photos in daylight. Show the leaf, its underside and the whole plant.",
+  nokey:"Add your plant.id API key in Settings to use camera diagnosis. The Problems tab works without it.",
+  working:"Analysing…",plant:"Plant",conf:"Confidence",healthy:"Looks healthy",notplant:"No plant detected",health:"Health score",
+  issues:"Possible problems",treat:"Natural treatment",prevent:"Prevention",lowconf:"Low confidence: retake photos before treating.",
+  save:"Saved in History",empty:"No scans yet.",del:"Delete",key:"plant.id API key",lang:"Language",saveb:"Save",
+  keynote:"The key is stored only on this phone. Never share the app link if the key is inside it.",
+  disc:"Natural suggestions only, from general gardening knowledge. Not professional advice; test sprays on one leaf first.",
+  back:"Back",remove:"Remove",err:"Error",pick:"Browse natural treatments by problem",open:"Open",
+  careok:"Keep up regular care: water at the base, mulch, good airflow."},
+ fr:{sub:"Identification & soins naturels",scan:"Scanner",guide:"Problèmes",hist:"Historique",set:"Réglages",
+  take:"Prendre / choisir des photos",analyze:"Diagnostiquer",photos:"Photos (1–3)",tip:"Astuce : photos nettes, en plein jour. Montrer la feuille, son dessous et la plante entière.",
+  nokey:"Ajoutez votre clé API plant.id dans Réglages pour le diagnostic par photo. L'onglet Problèmes fonctionne sans.",
+  working:"Analyse…",plant:"Plante",conf:"Confiance",healthy:"Semble en bonne santé",notplant:"Aucune plante détectée",health:"Score de santé",
+  issues:"Problèmes possibles",treat:"Traitement naturel",prevent:"Prévention",lowconf:"Confiance faible : refaites des photos avant de traiter.",
+  save:"Enregistré dans l'historique",empty:"Aucun scan.",del:"Supprimer",key:"Clé API plant.id",lang:"Langue",saveb:"Enregistrer",
+  keynote:"La clé reste uniquement sur ce téléphone. Ne partagez pas le lien de l'app si la clé y est.",
+  disc:"Conseils naturels uniquement, issus de connaissances générales de jardinage. Pas un avis professionnel ; testez sur une feuille d'abord.",
+  back:"Retour",remove:"Retirer",err:"Erreur",pick:"Parcourir les traitements naturels par problème",open:"Ouvrir",
+  careok:"Continuez les soins réguliers : arroser au pied, pailler, bien aérer."},
+ pt:{sub:"Identificação e cuidados naturais",scan:"Digitalizar",guide:"Problemas",hist:"Histórico",set:"Definições",
+  take:"Tirar / escolher fotos",analyze:"Diagnosticar",photos:"Fotos (1–3)",tip:"Dica: fotos nítidas, à luz do dia. Mostrar a folha, o verso e a planta inteira.",
+  nokey:"Adicione a sua chave API plant.id em Definições para o diagnóstico por foto. O separador Problemas funciona sem ela.",
+  working:"A analisar…",plant:"Planta",conf:"Confiança",healthy:"Parece saudável",notplant:"Nenhuma planta detetada",health:"Pontuação de saúde",
+  issues:"Possíveis problemas",treat:"Tratamento natural",prevent:"Prevenção",lowconf:"Confiança baixa: tire novas fotos antes de tratar.",
+  save:"Guardado no Histórico",empty:"Sem digitalizações.",del:"Apagar",key:"Chave API plant.id",lang:"Idioma",saveb:"Guardar",
+  keynote:"A chave fica apenas neste telemóvel. Não partilhe o link da app se a chave estiver nele.",
+  disc:"Apenas sugestões naturais, de conhecimentos gerais de jardinagem. Não é aconselhamento profissional; teste numa folha primeiro.",
+  back:"Voltar",remove:"Remover",err:"Erro",pick:"Ver tratamentos naturais por problema",open:"Abrir",
+  careok:"Mantenha os cuidados: regar na base, cobertura do solo, boa ventilação."}
+};
+const S={tab:"scan",lang:localStorage.gd_lang||(navigator.language||"en").slice(0,2),keys:Object.assign({plantid:localStorage.gd_key||"",plantnet:"",crop:"",insect:""},JSON.parse(localStorage.gd_keys||"{}")),photos:[],busy:false,res:null,err:"",view:null};
+if(!I18N[S.lang])S.lang="en";
+const EXTRA={
+ en:{kPlant:"plant.id key (plant ID + health)",kNet:"Pl@ntNet key (2nd plant ID)",kCrop:"crop.health key (crop/garden diseases)",kInsect:"insect.id key (pests)",
+  srcs:"Sources",second:"Second opinion",pests:"Pest",keysnote:"Add one or more keys. All sources with a key run together on each scan.",nokey2:"Add at least one API key in Settings to use camera diagnosis. The Problems tab works without it.",partial:"Some sources failed"},
+ fr:{kPlant:"Clé plant.id (identification + santé)",kNet:"Clé Pl@ntNet (2e identification)",kCrop:"Clé crop.health (maladies cultures/jardin)",kInsect:"Clé insect.id (ravageurs)",
+  srcs:"Sources",second:"Deuxième avis",pests:"Ravageur",keysnote:"Ajoutez une ou plusieurs clés. Toutes les sources avec clé sont utilisées à chaque scan.",nokey2:"Ajoutez au moins une clé API dans Réglages pour le diagnostic par photo. L'onglet Problèmes fonctionne sans.",partial:"Certaines sources ont échoué"},
+ pt:{kPlant:"Chave plant.id (identificação + saúde)",kNet:"Chave Pl@ntNet (2.ª identificação)",kCrop:"Chave crop.health (doenças culturas/jardim)",kInsect:"Chave insect.id (pragas)",
+  srcs:"Fontes",second:"Segunda opinião",pests:"Praga",keysnote:"Adicione uma ou mais chaves. Todas as fontes com chave são usadas em cada digitalização.",nokey2:"Adicione pelo menos uma chave API em Definições para o diagnóstico por foto. O separador Problemas funciona sem ela.",partial:"Algumas fontes falharam"}};
+const t=k=>(I18N[S.lang]&&I18N[S.lang][k])||EXTRA[S.lang][k]||I18N.en[k]||EXTRA.en[k]||k;
+const hasKey=()=>Object.values(S.keys).some(Boolean);
+const sick=r=>r.issues.length>0&&(r.healthyP==null?r.issues[0].p>=.5:r.healthyP<.5);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hist=()=>{try{return JSON.parse(localStorage.gd_hist||"[]")}catch(e){return[]}};
+const saveHist=h=>{try{localStorage.gd_hist=JSON.stringify(h)}catch(e){h.pop();try{localStorage.gd_hist=JSON.stringify(h)}catch(_){}}};
+const $=id=>document.getElementById(id);
+
+function resize(file,max,q){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",q))};im.src=r.result};r.readAsDataURL(file)})} // canvas re-encode also strips EXIF/GPS
+
+$("file").addEventListener("change",async e=>{
+  for(const f of [...e.target.files]){ if(S.photos.length>=3)break; try{S.photos.push(await resize(f,1024,.82))}catch(_){} }
+  e.target.value="";S.res=null;S.err="";render();
+});
+
+async function kw(base,key,path,body){
+  const r=await fetch(base+path,{method:"POST",headers:{"Content-Type":"application/json","Api-Key":key},body:JSON.stringify(body)});
+  if(!r.ok){let m=r.status+"";try{m+=" "+(await r.text()).slice(0,140)}catch(_){}throw new Error(m)}
+  return r.json();
+}
+async function plantnet(key,lang){
+  const fd=new FormData();
+  S.photos.forEach((p,i)=>{fd.append("images",dataURLToBlobFile(p),"p"+i+".jpg");fd.append("organs","auto")});
+  const r=await fetch("https://my-api.plantnet.org/v2/identify/all?api-key="+encodeURIComponent(key)+"&lang="+lang+"&nb-results=3",{method:"POST",body:fd});
+  if(!r.ok){let m=r.status+"";try{m+=" "+(await r.text()).slice(0,140)}catch(_){}throw new Error(m)}
+  return r.json();
+}
+async function analyze(){
+  S.busy=true;S.err="";S.res=null;render();
+  const L=S.lang,K=S.keys,body={images:S.photos},errs=[];
+  const jobs=[];
+  const job=(name,fn)=>jobs.push(fn().then(v=>({name,v}),e=>{errs.push(name+": "+(e.message||e));return null}));
+  if(K.plantid){
+    job("plant.id",()=>kw("https://plant.id/api/v3",K.plantid,"/identification?language="+L+"&details=common_names",body));
+    job("plant.id health",()=>kw("https://plant.id/api/v3",K.plantid,"/health_assessment?language="+L,body));
+  }
+  if(K.plantnet)job("Pl@ntNet",()=>plantnet(K.plantnet,L));
+  if(K.crop)job("crop.health",()=>kw("https://crop.kindwise.com/api/v1",K.crop,"/identification?language="+L,body));
+  if(K.insect)job("insect.id",()=>kw("https://insect.kindwise.com/api/v1",K.insect,"/identification?language="+L+"&details=common_names",body));
+  try{
+    const out=(await Promise.all(jobs)).filter(Boolean),g=n=>(out.find(o=>o.name===n)||{}).v;
+    const ids=[],issues=[];let healthyP=null,isPlant=true,common=[];
+    const pid=g("plant.id");
+    if(pid){const s0=((pid.result&&pid.result.classification&&pid.result.classification.suggestions)||[])[0];
+      if(s0){ids.push({src:"plant.id",name:s0.name,p:s0.probability});common=(s0.details&&s0.details.common_names||[]).slice(0,2)}}
+    const pn=g("Pl@ntNet");
+    if(pn&&pn.results&&pn.results[0]){const x=pn.results[0];ids.push({src:"Pl@ntNet",name:x.species.scientificNameWithoutAuthor,p:x.score});
+      if(!common.length)common=(x.species.commonNames||[]).slice(0,2)}
+    const hr=g("plant.id health");
+    if(hr&&hr.result){const h=hr.result;if(h.is_plant&&h.is_plant.binary===false)isPlant=false;
+      if(h.is_healthy)healthyP=h.is_healthy.probability;
+      ((h.disease&&h.disease.suggestions)||[]).slice(0,3).forEach(d=>issues.push({name:d.name,p:d.probability,tid:matchTreatment(d.name).id,src:"plant.id"}))}
+    const cr=g("crop.health");
+    if(cr&&cr.result){const h=cr.result;
+      if(healthyP==null&&h.is_healthy&&h.is_healthy.probability!=null)healthyP=h.is_healthy.probability;
+      if(!ids.length){const c0=((h.crop&&h.crop.suggestions)||[])[0];if(c0)ids.push({src:"crop.health",name:c0.name,p:c0.probability})}
+      ((h.disease&&h.disease.suggestions)||[]).slice(0,3).forEach(d=>issues.push({name:d.name,p:d.probability,tid:matchTreatment(d.name).id,src:"crop.health"}))}
+    const ins=g("insect.id");
+    if(ins&&ins.result){((ins.result.classification&&ins.result.classification.suggestions)||[]).slice(0,2).forEach(d=>{if(d.probability>=.3)issues.push({name:t("pests")+": "+d.name,p:d.probability,tid:(matchTreatment(d.name).id!=="generic"?matchTreatment(d.name):matchTreatment("insect")).id,src:"insect.id"})})}
+    issues.sort((a,b)=>b.p-a.p);
+    if(!out.length)throw new Error(errs.join(" | ")||"No result");
+    const rec={id:Date.now(),date:new Date().toISOString(),thumb:await resize(dataURLToBlobFile(S.photos[0]),240,.6),
+      plant:ids[0]?ids[0].name:null,plantP:ids[0]?ids[0].p:null,alt:ids.slice(1),common,isPlant,healthyP,issues:issues.slice(0,4),checks:{},partial:errs};
+    const h=hist();h.unshift(rec);saveHist(h.slice(0,40));S.res=rec;
+  }catch(e){S.err=String(e.message||e)}
+  S.busy=false;render();
+}
+function dataURLToBlobFile(d){const a=d.split(","),m=a[0].match(/:(.*?);/)[1],b=atob(a[1]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Blob([u],{type:m})}
+
+function treatBlock(tid,recId,showTitle){
+  const tr=TREATMENTS.find(x=>x.id===tid)||TREATMENTS[TREATMENTS.length-1];
+  const L=S.lang;let rec=recId?hist().find(x=>x.id===recId):null;const ch=rec?rec.checks:{};
+  const steps=tr.a[L]||tr.a.en,prev=tr.p[L]||tr.p.en;
+  return `<div class="card">${showTitle?`<h2>${esc(tr.n[L]||tr.n.en)}</h2>`:""}
+   <h3>${t("treat")}</h3>${steps.map((s,i)=>{const k=tid+i;return `<label class="ck ${ch[k]?"done":""}"><input type="checkbox" ${ch[k]?"checked":""} ${recId?`onchange="tick(${recId},'${k}',this)"`:"disabled"}><span>${esc(s)}</span></label>`}).join("")}
+   <h3>${t("prevent")}</h3>${prev.map(s=>`<div class="mute" style="padding:3px 0">• ${esc(s)}</div>`).join("")}</div>`;
+}
+window.tick=(id,k,el)=>{const h=hist(),r=h.find(x=>x.id===id);if(!r)return;r.checks[k]=el.checked;saveHist(h);el.parentNode.classList.toggle("done",el.checked)};
+
+function resultView(r,back){
+  const pct=x=>x==null?"–":Math.round(x*100)+"%";
+  let h="";
+  if(back)h+=`<button class="btn sec" style="margin-bottom:12px" onclick="S.view=null;render()">← ${t("back")}</button>`;
+  h+=`<div class="card"><div class="hist"><img src="${r.thumb}" alt=""><div><h2 style="margin:0">${esc(r.plant||"?")}</h2><div class="mute">${esc((r.common||[]).join(", "))}</div></div></div>`;
+  if(r.plant)h+=`<div class="mute" style="margin-top:8px">${t("conf")}: ${pct(r.plantP)}</div><div class="bar"><i style="width:${pct(r.plantP)}"></i></div>`;
+  (r.alt||[]).forEach(a=>{h+=`<div class="mute" style="margin-top:8px">${t("second")} (${esc(a.src)}): <b>${esc(a.name)}</b> ${pct(a.p)}</div>`});
+  if(r.partial&&r.partial.length)h+=`<div class="note">${t("partial")}: ${esc(r.partial.join(" | "))}</div>`;
+  h+=`</div>`;
+  if(!r.isPlant){h+=`<div class="card"><span class="pill warn">${t("notplant")}</span></div>`;return h}
+  const sk=sick(r);
+  h+=`<div class="card"><span class="pill ${sk?"bad":"ok"}">${sk?t("issues"):t("healthy")}</span>
+   <div class="mute" style="margin-top:8px">${t("health")}: ${pct(r.healthyP)}</div><div class="bar"><i style="width:${pct(r.healthyP)};background:${sk?"var(--red)":"var(--green)"}"></i></div></div>`;
+  if(sk){
+    r.issues.forEach((d,i)=>{h+=`<div class="card"><b>${esc(d.name)}</b> <span class="mute">${esc(d.src||"")}</span> <span class="pill ${d.p<.4?"warn":"bad"}">${pct(d.p)}</span>${d.p<.4?`<div class="mute" style="margin-top:6px">${t("lowconf")}</div>`:""}</div>`;if(i===0||d.p>=.4)h+=treatBlock(d.tid,r.id,true)});
+  }else h+=`<div class="card mute">${t("careok")}</div>`;
+  h+=`<div class="note">${t("save")}. ${t("disc")}</div>`;
+  return h;
+}
+
+function render(){
+  $("sub").textContent=t("sub");
+  const tabs=[["scan","📷",t("scan")],["guide","🌿",t("guide")],["hist","🕘",t("hist")],["set","⚙️",t("set")]];
+  $("nav").innerHTML=tabs.map(x=>`<button class="${S.tab===x[0]?"on":""}" onclick="S.tab='${x[0]}';S.view=null;render()"><span class="i">${x[1]}</span>${x[2]}</button>`).join("");
+  let h="";
+  if(S.tab==="scan"){
+    if(S.res&&!S.busy){h=resultView(S.res,false)+`<button class="btn sec" onclick="S.res=null;S.photos=[];render()">${t("scan")} +</button>`}
+    else{
+      h=`<div class="card"><h2>${t("photos")}</h2><div class="mute">${t("tip")}</div>
+      <div class="thumbs">${S.photos.map((p,i)=>`<div><img src="${p}" alt=""><b onclick="S.photos.splice(${i},1);render()">×</b></div>`).join("")}</div>
+      ${S.photos.length<3?`<button class="btn sec" onclick="$('file').click()">${t("take")}</button>`:""}</div>`;
+      if(!hasKey())h+=`<div class="err" style="background:#fbf0d9;color:var(--amber)">${t("nokey2")}</div>`;
+      if(S.err)h+=`<div class="err">${t("err")}: ${esc(S.err)}</div>`;
+      h+=`<button class="btn" ${(!S.photos.length||!hasKey()||S.busy)?"disabled":""} onclick="analyze()">${S.busy?`<span class="spin"></span>${t("working")}`:t("analyze")}</button>`;
+      h+=`<div class="note">${t("disc")}</div>`;
+    }
+  }else if(S.tab==="guide"){
+    if(S.view){const tr=TREATMENTS.find(x=>x.id===S.view);h=`<button class="btn sec" style="margin-bottom:12px" onclick="S.view=null;render()">← ${t("back")}</button>`+treatBlock(tr.id,null,true)+`<div class="note">${t("disc")}</div>`}
+    else h=`<div class="mute" style="margin:4px 4px 10px">${t("pick")}</div>`+TREATMENTS.filter(x=>x.id!=="generic").map(x=>`<div class="card" onclick="S.view='${x.id}';render()" style="display:flex;justify-content:space-between"><b>${esc(x.n[S.lang]||x.n.en)}</b><span class="mute">›</span></div>`).join("");
+  }else if(S.tab==="hist"){
+    const H=hist();
+    if(S.view){const r=H.find(x=>x.id===S.view);h=r?resultView(r,true)+`<button class="btn sec" style="margin-top:12px;color:var(--red)" onclick="delRec(${r.id})">${t("del")}</button>`:""}
+    else h=H.length?H.map(r=>{const sk=sick(r);return `<div class="card hist" onclick="S.view=${r.id};render()"><img src="${r.thumb}" alt=""><div style="flex:1"><b>${esc(r.plant||"?")}</b><div class="mute">${new Date(r.date).toLocaleDateString(S.lang)} · ${sk?esc(r.issues[0].name):t("healthy")}</div></div><span class="pill ${sk?"bad":"ok"}">${r.healthyP==null?"–":Math.round(r.healthyP*100)+"%"}</span></div>`}).join(""):`<div class="mute card">${t("empty")}</div>`;
+  }else{
+    const kf=[["plantid","kPlant"],["plantnet","kNet"],["crop","kCrop"],["insect","kInsect"]];
+    h=`<div class="card">${kf.map((x,i)=>`<h3 style="${i?"":"margin-top:0"}">${t(x[1])}</h3><input id="k_${x[0]}" type="password" value="${esc(S.keys[x[0]])}" autocomplete="off" autocapitalize="off">`).join("")}
+    <div class="note">${t("keysnote")} ${t("keynote")}</div>
+    <h3>${t("lang")}</h3><select id="l"><option value="en">English</option><option value="fr">Français</option><option value="pt">Português</option></select>
+    <button class="btn" style="margin-top:14px" onclick="saveSet()">${t("saveb")}</button></div>`;
+  }
+  $("main").innerHTML=h;
+  if(S.tab==="set")$("l").value=S.lang;
+}
+window.saveSet=()=>{["plantid","plantnet","crop","insect"].forEach(k=>S.keys[k]=$("k_"+k).value.trim());S.lang=$("l").value;localStorage.gd_keys=JSON.stringify(S.keys);localStorage.gd_lang=S.lang;render()};
+window.delRec=id=>{saveHist(hist().filter(x=>x.id!==id));S.view=null;render()};
+render();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
