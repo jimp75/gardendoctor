@@ -94,7 +94,7 @@ const I18N={
   back:"Voltar",remove:"Remover",err:"Erro",pick:"Ver tratamentos naturais por problema",open:"Abrir",
   careok:"Mantenha os cuidados: regar na base, cobertura do solo, boa ventilação."}
 };
-const S={tab:"scan",lang:localStorage.gd_lang||(navigator.language||"en").slice(0,2),keys:Object.assign({plantid:localStorage.gd_key||"",plantnet:"",crop:"",insect:""},JSON.parse(localStorage.gd_keys||"{}")),photos:[],busy:false,res:null,err:"",view:null};
+const S={tab:"scan",lang:localStorage.gd_lang||(navigator.language||"en").slice(0,2),keys:Object.assign({plantid:localStorage.gd_key||"",plantnet:"",crop:"",insect:"",perenual:"",trefle:""},JSON.parse(localStorage.gd_keys||"{}")),photos:[],busy:false,res:null,err:"",view:null};
 if(!I18N[S.lang])S.lang="en";
 const EXTRA={
  en:{kPlant:"plant.id key (plant ID + health)",kNet:"Pl@ntNet key (2nd plant ID)",kCrop:"crop.health key (crop/garden diseases)",kInsect:"insect.id key (pests)",
@@ -103,8 +103,15 @@ const EXTRA={
   srcs:"Sources",second:"Deuxième avis",pests:"Ravageur",keysnote:"Ajoutez une ou plusieurs clés. Toutes les sources avec clé sont utilisées à chaque scan.",nokey2:"Ajoutez au moins une clé API dans Réglages pour le diagnostic par photo. L'onglet Problèmes fonctionne sans.",partial:"Certaines sources ont échoué"},
  pt:{kPlant:"Chave plant.id (identificação + saúde)",kNet:"Chave Pl@ntNet (2.ª identificação)",kCrop:"Chave crop.health (doenças culturas/jardim)",kInsect:"Chave insect.id (pragas)",
   srcs:"Fontes",second:"Segunda opinião",pests:"Praga",keysnote:"Adicione uma ou mais chaves. Todas as fontes com chave são usadas em cada digitalização.",nokey2:"Adicione pelo menos uma chave API em Definições para o diagnóstico por foto. O separador Problemas funciona sem ela.",partial:"Algumas fontes falharam"}};
+Object.assign(EXTRA.en,{kPerenual:"Perenual key (plant care: water, light, pets)",kTrefle:"Trefle token (growing conditions: light, soil, pH)",needs:"Plant needs",water:"Water",light:"Light",soilm:"Soil moisture",ph:"Soil pH",pets:"Toxic to pets",humans:"Toxic to humans",yes:"Yes",no:"No",carenote:"Care data comes from public plant databases and can be incomplete or approximate."});
+Object.assign(EXTRA.fr,{kPerenual:"Clé Perenual (soins : eau, lumière, animaux)",kTrefle:"Jeton Trefle (conditions : lumière, sol, pH)",needs:"Besoins de la plante",water:"Eau",light:"Lumière",soilm:"Humidité du sol",ph:"pH du sol",pets:"Toxique pour les animaux",humans:"Toxique pour l'humain",yes:"Oui",no:"Non",carenote:"Données issues de bases botaniques publiques, parfois incomplètes ou approximatives."});
+Object.assign(EXTRA.pt,{kPerenual:"Chave Perenual (cuidados: água, luz, animais)",kTrefle:"Token Trefle (condições: luz, solo, pH)",needs:"Necessidades da planta",water:"Água",light:"Luz",soilm:"Humidade do solo",ph:"pH do solo",pets:"Tóxica para animais",humans:"Tóxica para humanos",yes:"Sim",no:"Não",carenote:"Dados de bases botânicas públicas, podem estar incompletos ou aproximados."});
+const CARE={
+ en:{w:{low:"Low: let the soil dry between waterings",mid:"Moderate: water when the top soil is dry",high:"High: keep the soil moist",none:"Very little water"},l:{full:"Full sun",part:"Partial sun / light shade",shade:"Shade"},s:{low:"Dry",mid:"Moderate",high:"Moist"}},
+ fr:{w:{low:"Faible : laisser le sol sécher entre deux arrosages",mid:"Modéré : arroser quand la surface est sèche",high:"Élevé : garder le sol humide",none:"Très peu d'eau"},l:{full:"Plein soleil",part:"Mi-ombre",shade:"Ombre"},s:{low:"Sec",mid:"Modéré",high:"Humide"}},
+ pt:{w:{low:"Baixa: deixar o solo secar entre regas",mid:"Moderada: regar quando a terra à superfície estiver seca",high:"Alta: manter o solo húmido",none:"Muito pouca água"},l:{full:"Sol pleno",part:"Meia-sombra",shade:"Sombra"},s:{low:"Seco",mid:"Moderado",high:"Húmido"}}};
 const t=k=>(I18N[S.lang]&&I18N[S.lang][k])||EXTRA[S.lang][k]||I18N.en[k]||EXTRA.en[k]||k;
-const hasKey=()=>Object.values(S.keys).some(Boolean);
+const hasKey=()=>["plantid","plantnet","crop","insect"].some(k=>S.keys[k]); // care keys alone do not enable scanning
 const sick=r=>r.issues.length>0&&(r.healthyP==null?r.issues[0].p>=.5:r.healthyP<.5);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const hist=()=>{try{return JSON.parse(localStorage.gd_hist||"[]")}catch(e){return[]}};
@@ -136,7 +143,7 @@ async function analyze(){
   const jobs=[];
   const job=(name,fn)=>jobs.push(fn().then(v=>({name,v}),e=>{errs.push(name+": "+(e.message||e));return null}));
   if(K.plantid){
-    job("plant.id",()=>kw("https://plant.id/api/v3",K.plantid,"/identification?language="+L+"&details=common_names",body));
+    job("plant.id",()=>kw("https://plant.id/api/v3",K.plantid,"/identification?language="+L+"&details=common_names,watering",body));
     job("plant.id health",()=>kw("https://plant.id/api/v3",K.plantid,"/health_assessment?language="+L,body));
   }
   if(K.plantnet)job("Pl@ntNet",()=>plantnet(K.plantnet,L));
@@ -144,10 +151,10 @@ async function analyze(){
   if(K.insect)job("insect.id",()=>kw("https://insect.kindwise.com/api/v1",K.insect,"/identification?language="+L+"&details=common_names",body));
   try{
     const out=(await Promise.all(jobs)).filter(Boolean),g=n=>(out.find(o=>o.name===n)||{}).v;
-    const ids=[],issues=[];let healthyP=null,isPlant=true,common=[];
+    const ids=[],issues=[];let healthyP=null,isPlant=true,common=[],pidWater=null;
     const pid=g("plant.id");
     if(pid){const s0=((pid.result&&pid.result.classification&&pid.result.classification.suggestions)||[])[0];
-      if(s0){ids.push({src:"plant.id",name:s0.name,p:s0.probability});common=(s0.details&&s0.details.common_names||[]).slice(0,2)}}
+      if(s0){ids.push({src:"plant.id",name:s0.name,p:s0.probability});common=(s0.details&&s0.details.common_names||[]).slice(0,2);pidWater=(s0.details&&s0.details.watering)||null}}
     const pn=g("Pl@ntNet");
     if(pn&&pn.results&&pn.results[0]){const x=pn.results[0];ids.push({src:"Pl@ntNet",name:x.species.scientificNameWithoutAuthor,p:x.score});
       if(!common.length)common=(x.species.commonNames||[]).slice(0,2)}
@@ -164,13 +171,67 @@ async function analyze(){
     if(ins&&ins.result){((ins.result.classification&&ins.result.classification.suggestions)||[]).slice(0,2).forEach(d=>{if(d.probability>=.3)issues.push({name:t("pests")+": "+d.name,p:d.probability,tid:(matchTreatment(d.name).id!=="generic"?matchTreatment(d.name):matchTreatment("insect")).id,src:"insect.id"})})}
     issues.sort((a,b)=>b.p-a.p);
     if(!out.length)throw new Error(errs.join(" | ")||"No result");
+    const care=ids[0]?await careInfo(ids[0].name,pidWater,errs):null;
     const rec={id:Date.now(),date:new Date().toISOString(),thumb:await resize(dataURLToBlobFile(S.photos[0]),240,.6),
-      plant:ids[0]?ids[0].name:null,plantP:ids[0]?ids[0].p:null,alt:ids.slice(1),common,isPlant,healthyP,issues:issues.slice(0,4),checks:{},partial:errs};
+      plant:ids[0]?ids[0].name:null,plantP:ids[0]?ids[0].p:null,alt:ids.slice(1),common,isPlant,healthyP,issues:issues.slice(0,4),checks:{},care,partial:errs};
     const h=hist();h.unshift(rec);saveHist(h.slice(0,40));S.res=rec;
   }catch(e){S.err=String(e.message||e)}
   S.busy=false;render();
 }
 function dataURLToBlobFile(d){const a=d.split(","),m=a[0].match(/:(.*?);/)[1],b=atob(a[1]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Blob([u],{type:m})}
+
+
+// ---- Plant care APIs (all optional; each fails alone without breaking the scan) ----
+const getJ=(u,ms)=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms||10000);return fetch(u,{signal:c.signal}).then(async r=>{if(!r.ok)throw new Error(r.status+" "+(await r.text().catch(()=>"")).slice(0,100));return r.json()}).finally(()=>clearTimeout(tm))};
+const locked=v=>/upgrade/i.test(JSON.stringify(v==null?"":v)); // Perenual free plan returns "Upgrade Plans..." for locked fields
+const sameSp=(a,n)=>{const g=String(n||"").toLowerCase().split(" ").slice(0,2).join(" ");return !!g&&String(a||"").toLowerCase().startsWith(g)};
+async function perenualCare(name,key){
+  const l=await getJ("https://perenual.com/api/v2/species-list?key="+encodeURIComponent(key)+"&q="+encodeURIComponent(name));
+  const m=(l.data||[]).find(x=>(x.scientific_name||[]).some(s=>sameSp(s,name)));
+  if(!m)return null;
+  const d=await getJ("https://perenual.com/api/v2/species/details/"+m.id+"?key="+encodeURIComponent(key));
+  const o={};
+  const w=String(d.watering||"").toLowerCase();
+  if(!locked(d.watering)){o.water=w==="frequent"?"high":w==="average"?"mid":w==="minimum"?"low":w==="none"?"none":null}
+  if(Array.isArray(d.sunlight)&&!locked(d.sunlight)){const set=new Set();d.sunlight.forEach(x=>{x=String(x).toLowerCase();if(x.includes("full sun"))set.add("full");else if(x.includes("part"))set.add("part");else if(x.includes("shade"))set.add("shade")});o.light=[...set]}
+  if(d.poisonous_to_pets!=null&&!locked(d.poisonous_to_pets))o.pets=!!d.poisonous_to_pets;
+  if(d.poisonous_to_humans!=null&&!locked(d.poisonous_to_humans))o.humans=!!d.poisonous_to_humans;
+  return o;
+}
+async function trefleCare(name,key){
+  const l=await getJ("https://trefle.io/api/v1/species/search?q="+encodeURIComponent(name)+"&token="+encodeURIComponent(key));
+  const m=(l.data||[]).find(x=>sameSp(x.scientific_name,name));
+  if(!m)return null;
+  const r=await getJ("https://trefle.io/api/v1/species/"+m.id+"?token="+encodeURIComponent(key));
+  const d=r.data||{},g=d.growth||(d.main_species&&d.main_species.growth)||{},o={};
+  if(g.light!=null)o.light=[g.light>=7?"full":g.light>=4?"part":"shade"];
+  if(g.soil_humidity!=null)o.soil=g.soil_humidity>=7?"high":g.soil_humidity>=4?"mid":"low";
+  if(g.ph_minimum!=null&&g.ph_maximum!=null)o.ph=g.ph_minimum+" – "+g.ph_maximum;
+  return o;
+}
+async function careInfo(name,pidWater,errs){
+  const K=S.keys,c={src:[]},add=(src,o)=>{if(!o)return;let used=false;
+    ["water","light","soil","ph","pets","humans"].forEach(k=>{if(c[k]==null&&o[k]!=null&&!(Array.isArray(o[k])&&!o[k].length)){c[k]=o[k];used=true}});
+    if(used)c.src.push(src)};
+  if(pidWater&&pidWater.min!=null){const a=(pidWater.min+(pidWater.max!=null?pidWater.max:pidWater.min))/2;add("plant.id",{water:a<1.5?"low":a<2.5?"mid":"high"})} // plant.id scale: 1 dry, 2 medium, 3 wet
+  const jobs=[];
+  if(K.perenual)jobs.push(perenualCare(name,K.perenual).then(o=>["Perenual",o],e=>{errs.push("Perenual: "+(e.name==="AbortError"?"timeout":e.message||e));return null}));
+  if(K.trefle)jobs.push(trefleCare(name,K.trefle).then(o=>["Trefle",o],e=>{errs.push("Trefle: "+(e.name==="AbortError"?"timeout":e.message||e));return null}));
+  (await Promise.all(jobs)).filter(Boolean).forEach(x=>add(x[0],x[1]));
+  return c.src.length?c:null;
+}
+function careCard(c){
+  if(!c)return "";
+  const L=CARE[S.lang]||CARE.en,row=(k,v)=>`<div style="padding:3px 0"><span class="mute">${t(k)}:</span> ${esc(v)}</div>`;
+  let h=`<div class="card"><h3 style="margin-top:0">${t("needs")}</h3>`;
+  if(c.water)h+=row("water",L.w[c.water]);
+  if(c.light)h+=row("light",c.light.map(x=>L.l[x]).join(" / "));
+  if(c.soil)h+=row("soilm",L.s[c.soil]);
+  if(c.ph)h+=row("ph",c.ph);
+  if(c.pets!=null)h+=row("pets",t(c.pets?"yes":"no"));
+  if(c.humans!=null)h+=row("humans",t(c.humans?"yes":"no"));
+  return h+`<div class="note">${t("srcs")}: ${esc(c.src.join(", "))}. ${t("carenote")}</div></div>`;
+}
 
 function treatBlock(tid,recId,showTitle){
   const tr=TREATMENTS.find(x=>x.id===tid)||TREATMENTS[TREATMENTS.length-1];
@@ -191,6 +252,7 @@ function resultView(r,back){
   (r.alt||[]).forEach(a=>{h+=`<div class="mute" style="margin-top:8px">${t("second")} (${esc(a.src)}): <b>${esc(a.name)}</b> ${pct(a.p)}</div>`});
   if(r.partial&&r.partial.length)h+=`<div class="note">${t("partial")}: ${esc(r.partial.join(" | "))}</div>`;
   h+=`</div>`;
+  h+=careCard(r.care);
   if(!r.isPlant){h+=`<div class="card"><span class="pill warn">${t("notplant")}</span></div>`;return h}
   const sk=sick(r);
   h+=`<div class="card"><span class="pill ${sk?"bad":"ok"}">${sk?t("issues"):t("healthy")}</span>
@@ -226,7 +288,7 @@ function render(){
     if(S.view){const r=H.find(x=>x.id===S.view);h=r?resultView(r,true)+`<button class="btn sec" style="margin-top:12px;color:var(--red)" onclick="delRec(${r.id})">${t("del")}</button>`:""}
     else h=H.length?H.map(r=>{const sk=sick(r);return `<div class="card hist" onclick="S.view=${r.id};render()"><img src="${r.thumb}" alt=""><div style="flex:1"><b>${esc(r.plant||"?")}</b><div class="mute">${new Date(r.date).toLocaleDateString(S.lang)} · ${sk?esc(r.issues[0].name):t("healthy")}</div></div><span class="pill ${sk?"bad":"ok"}">${r.healthyP==null?"–":Math.round(r.healthyP*100)+"%"}</span></div>`}).join(""):`<div class="mute card">${t("empty")}</div>`;
   }else{
-    const kf=[["plantid","kPlant"],["plantnet","kNet"],["crop","kCrop"],["insect","kInsect"]];
+    const kf=[["plantid","kPlant"],["plantnet","kNet"],["crop","kCrop"],["insect","kInsect"],["perenual","kPerenual"],["trefle","kTrefle"]];
     h=`<div class="card">${kf.map((x,i)=>`<h3 style="${i?"":"margin-top:0"}">${t(x[1])}</h3><input id="k_${x[0]}" type="password" value="${esc(S.keys[x[0]])}" autocomplete="off" autocapitalize="off">`).join("")}
     <div class="note">${t("keysnote")} ${t("keynote")}</div>
     <h3>${t("lang")}</h3><select id="l"><option value="en">English</option><option value="fr">Français</option><option value="pt">Português</option></select>
@@ -235,7 +297,7 @@ function render(){
   $("main").innerHTML=h;
   if(S.tab==="set")$("l").value=S.lang;
 }
-window.saveSet=()=>{["plantid","plantnet","crop","insect"].forEach(k=>S.keys[k]=$("k_"+k).value.trim());S.lang=$("l").value;localStorage.gd_keys=JSON.stringify(S.keys);localStorage.gd_lang=S.lang;render()};
+window.saveSet=()=>{["plantid","plantnet","crop","insect","perenual","trefle"].forEach(k=>S.keys[k]=$("k_"+k).value.trim());S.lang=$("l").value;localStorage.gd_keys=JSON.stringify(S.keys);localStorage.gd_lang=S.lang;render()};
 window.delRec=id=>{saveHist(hist().filter(x=>x.id!==id));S.view=null;render()};
 render();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
